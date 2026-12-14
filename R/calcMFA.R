@@ -5,28 +5,27 @@
 #'
 #' @md
 #' @param subtype One of
-#'   - `steel_production`: crude steel production of REMIND's steel subsectors
-#'     (Gt/yr). `ue_steel_primary` is steel made from iron ore, in basic oxygen
-#'     furnaces and in electric arc furnaces charged with direct reduced iron;
-#'     `ue_steel_secondary` is steel from electric arc furnaces charged with
-#'     scrap.
+#'   - `steel_production`: crude steel production (Gt/yr) with
+#'     - `ue_steel_secondary`: steel made from scrap
+#'     - `ue_steel_primary`: the rest of the crude steel production
 #'   - `steel_secondary_max_share`: upper limit of the share of
-#'     `ue_steel_secondary` in total steel production (fraction), weighted by
-#'     total steel production.
-#' @param scenarios Scenarios to return, or `NULL` (default) for all scenarios of
-#'   [convertMFA()]. Shortcuts such as `SSPs` are resolved.
-#'
-#' @return A list with a [`magpie`][magclass::magclass] object `x` with ISO
-#'   countries in the first dimension, years in the second, and scenario (and
-#'   `pf` for `steel_production`) in the third, plus `weight`, `unit` and
-#'   `description`.
+#'     `ue_steel_secondary` in total steel production
+#'   - `steel_production_by_route`: crude steel production by route (Gt/yr) in
+#'     the historic years with
+#'     - `bof`: steel from basic oxygen furnaces
+#'     - `eaf_dri`: steel from electric arc furnaces charged with direct
+#'       reduced iron
+#'     - `eaf_scrap`: steel from electric arc furnaces charged with scrap
+#' @param scenarios Scenarios to return, or `NULL` (default) for all scenarios.
 #'
 #' @author Tobias Diez
 #'
 #' @seealso [readMFA()], [calcOutput()]
 #' @export
 calcMFA <- function(subtype, scenarios = NULL) {
-  # read a variable of remind-mfa, dropping its name from the third dimension
+  # first year of REMIND (from which on it uses the historic production for calibration)
+  remindStartYear <- 2005
+
   readVariable <- function(variable) {
     x <- collapseDim(readSource("MFA", subtype = variable), dim = "variable")
     if (!is.null(scenarios)) {
@@ -36,42 +35,61 @@ calcMFA <- function(subtype, scenarios = NULL) {
   }
 
   steelProduction <- function() {
-    # crude steel by route, t/yr -> Gt/yr
-    routes <- list(
-      ue_steel_primary = c("steel_production_bof", "steel_production_eaf_dri"),
-      ue_steel_secondary = "steel_production_eaf_scrap"
+    # convert from t/yr to Gt/yr
+    total <- readVariable("steel_production_total") * 1e-9
+    secondary <- readVariable("steel_production_secondary") * 1e-9
+    x <- mbind(
+      add_dimension(total - secondary, dim = 3.2, add = "pf", nm = "ue_steel_primary"),
+      add_dimension(secondary, dim = 3.2, add = "pf", nm = "ue_steel_secondary")
     )
-    production <- lapply(names(routes), function(pf) {
-      x <- Reduce(`+`, lapply(routes[[pf]], readVariable)) * 1e-9
-      return(add_dimension(x, dim = 3.2, add = "pf", nm = pf))
-    })
-    return(mbind(production))
+    list(x = x,
+         weight = NULL,
+         unit = "Gt steel/yr",
+         description = "Primary and secondary crude steel production")
+  }
+
+  steelSecondaryMaxShare <- function() {
+    # TODO: Currently, remind-mfa limits the scrap in the metallic input of steel production:
+    # scrap input <= steel_max_scrap_share * metallic input.
+    # In REMIND, we currently need the upper limit of the share of ue_steel_secondary in production.
+    # This currently works since remind-mfa makes ue_steel_secondary from scrap only and
+    # ue_steel_primary from iron ore only, but once this changes (e.g. scrap in basic oxygen
+    # furnaces) we need to rethink the mapping here.
+    share <- readVariable("steel_max_scrap_share")
+    production <- readVariable("steel_production_total")
+    if (!identical(getYears(share), getYears(production))) {
+      stop("remind-mfa exports steel_max_scrap_share and steel production for different years")
+    }
+    list(x = share,
+         weight = production,
+         unit = "fraction",
+         description = "Maximum share of secondary steel in total steel production")
+  }
+
+  steelProductionByRoute <- function() {
+    routes <- c(
+      bof = "steel_production_bof",
+      eaf_dri = "steel_production_eaf_dri",
+      eaf_scrap = "steel_production_eaf_scrap"
+    )
+    x <- mbind(lapply(names(routes), function(route) {
+      # convert from t/yr to Gt/yr
+      add_dimension(readVariable(routes[[route]]) * 1e-9, dim = 3.2, add = "route", nm = route)
+    }))
+    # remind-mfa exports the routes from 1900 on, but REMIND only uses them from its start year,
+    # so cut the older data to save space
+    years <- getYears(x, as.integer = TRUE)
+    x <- x[, years[years >= remindStartYear], ]
+    list(x = x,
+         weight = NULL,
+         unit = "Gt steel/yr",
+         description = "Historic crude steel production by route")
   }
 
   switchboard <- list(
-    steel_production = function() {
-      list(x = steelProduction(),
-           weight = NULL,
-           unit = "Gt steel/yr",
-           description = "Primary and secondary crude steel production from remind-mfa")
-    },
-    steel_secondary_max_share = function() {
-      # TODO: Currently, remind-mfa limits the scrap in the metallic input of steel production:
-      # scrap input <= steel_max_scrap_share * metallic input.
-      # In REMIND, we currently need the upper limit of the share of ue_steel_secondary in production.
-      # This currently works since steelProduction() maps the scrap route to
-      # ue_steel_secondary and the ore route to ue_steel_primary, but once this changes we need to
-      # rethink the mapping here.
-      share <- readVariable("steel_max_scrap_share")
-      production <- dimSums(steelProduction(), dim = "pf")
-      if (!identical(getYears(share), getYears(production))) {
-        stop("remind-mfa exports steel_max_scrap_share and steel production for different years")
-      }
-      list(x = share,
-           weight = production,
-           unit = "fraction",
-           description = "Maximum share of secondary steel in total steel production from remind-mfa")
-    }
+    steel_production = steelProduction,
+    steel_secondary_max_share = steelSecondaryMaxShare,
+    steel_production_by_route = steelProductionByRoute
   )
 
   if (!subtype %in% names(switchboard)) {

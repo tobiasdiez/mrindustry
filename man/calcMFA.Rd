@@ -9,24 +9,24 @@ calcMFA(subtype, scenarios = NULL)
 \arguments{
 \item{subtype}{One of
 \itemize{
-\item \code{steel_production}: crude steel production of REMIND's steel subsectors
-(Gt/yr). \code{ue_steel_primary} is steel made from iron ore, in basic oxygen
-furnaces and in electric arc furnaces charged with direct reduced iron;
-\code{ue_steel_secondary} is steel from electric arc furnaces charged with
-scrap.
+\item \code{steel_production}: crude steel production (Gt/yr) with
+\itemize{
+\item \code{ue_steel_secondary}: steel made from scrap
+\item \code{ue_steel_primary}: the rest of the crude steel production
+}
 \item \code{steel_secondary_max_share}: upper limit of the share of
-\code{ue_steel_secondary} in total steel production (fraction), weighted by
-total steel production.
+\code{ue_steel_secondary} in total steel production
+\item \code{steel_production_by_route}: crude steel production by route (Gt/yr) in
+the historic years with
+\itemize{
+\item \code{bof}: steel from basic oxygen furnaces
+\item \code{eaf_dri}: steel from electric arc furnaces charged with direct
+reduced iron
+\item \code{eaf_scrap}: steel from electric arc furnaces charged with scrap
+}
 }}
 
-\item{scenarios}{Scenarios to return, or \code{NULL} (default) for all scenarios of
-\code{\link[=convertMFA]{convertMFA()}}. Shortcuts such as \code{SSPs} are resolved.}
-}
-\value{
-A list with a \code{\link[magclass:magclass]{magpie}} object \code{x} with ISO
-countries in the first dimension, years in the second, and scenario (and
-\code{pf} for \code{steel_production}) in the third, plus \code{weight}, \code{unit} and
-\code{description}.
+\item{scenarios}{Scenarios to return, or \code{NULL} (default) for all scenarios.}
 }
 \description{
 Turns the material flows of remind-mfa (see \code{\link[=readMFA]{readMFA()}}) into the quantities

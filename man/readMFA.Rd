@@ -9,11 +9,15 @@ readMFA(subtype)
 \arguments{
 \item{subtype}{One of
 \itemize{
-\item \code{steel_production_bof}: crude steel from basic oxygen furnaces (t/yr)
+\item \code{steel_production_total}: total crude steel production, before forming
+losses (t/yr)
+\item \code{steel_production_secondary}: crude steel from scrap (t/yr)
+\item \code{steel_production_bof}: crude steel from basic oxygen furnaces, historic
+years only (t/yr)
 \item \code{steel_production_eaf_dri}: crude steel from electric arc furnaces charged
-with direct reduced iron (t/yr)
+with direct reduced iron, historic years only (t/yr)
 \item \code{steel_production_eaf_scrap}: crude steel from electric arc furnaces
-charged with scrap (t/yr)
+charged with scrap, historic years only (t/yr)
 \item \code{steel_max_scrap_share}: maximum share of scrap in the metallic input to
 steel production (t/t)
 \item \code{steel_scrap}: home and new scrap plus old scrap after collection and
