@@ -23,7 +23,7 @@ convertMFA <- function(x, subtype) {
 
   # remind-mfa does not run these SSP2 variants yet, so they get the SSP2 data until the export
   # contains them
-  aliases <- c("SSP2_lowEn", "SSP2_highDemDEU", "SSP2IndiaHigh", "SSP2IndiaMedium")
+  aliases <- c("SSP2_lowEn", "SSP2_highDemDEU", "SSP2IndiaHigh", "SSP2IndiaMedium", "SSP2_NAV_all")
   for (scenario in setdiff(aliases, getItems(x, dim = "scenario"))) {
     alias <- x[, , list(scenario = "SSP2")]
     getItems(alias, dim = "scenario") <- scenario

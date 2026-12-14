@@ -70,7 +70,7 @@ test_that("convertMFA gives the SSP2 variants that remind-mfa does not run the S
   x <- readMFAFrom("steel_scrap", mfa, convert = TRUE)
 
   expect_setequal(magclass::getItems(x, dim = "scenario"),
-                  c("SSP2", "SSP2_lowEn", "SSP2_highDemDEU", "SSP2IndiaHigh", "SSP2IndiaMedium"))
+                  c("SSP2", "SSP2_lowEn", "SSP2_highDemDEU", "SSP2IndiaHigh", "SSP2IndiaMedium", "SSP2_NAV_all"))
   expect_true(all(x == 1))
 })
 
