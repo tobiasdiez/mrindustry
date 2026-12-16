@@ -100,7 +100,6 @@ importFrom(madrat,
 )
 importFrom(magclass,
   "getNames<-",
-  add_dimension,
   as.magpie,
   collapseDim,
   collapseNames,
@@ -119,8 +118,6 @@ importFrom(mrcommonsenergy,toolGetIEAYear)
 importFrom(purrr,map2)
 importFrom(quitte,
   add_countrycode_,
-  as.quitte,
-  cartesian,
   character.data.frame,
   df_populate_range,
   duplicate,
