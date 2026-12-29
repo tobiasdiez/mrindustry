@@ -22,7 +22,8 @@
   relative paths (`'./file.xlsx'`).
 - Prefer the *switchboard* pattern if there are subtypes (see `readworldsteel.R`): a named list of
   closures, then `stop('Invalid subtype -- supported subtypes are: ...')`. Document every subtype in `@param subtype` as a markdown list.
-- Currently, no tests are defined. New tests are welcome but must not need source data
-(use fixtures in `tests/testthat/fixtures/`).
+- Tests live in `tests/testthat/`. Tests of the code ideally does not need source data: write the input they
+need to a temporary folder or use fixtures in `tests/testthat/fixtures/`.
+- Checks of the real data should be implemented as tests too, not `stop()`s at runtime.
 - `Makefile`, `.pre-commit-config.yaml`, `codecov.yml` and `README.md` are overwritten from lucode2
 templates. Do not edit them directly.

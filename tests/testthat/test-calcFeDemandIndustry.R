@@ -44,6 +44,9 @@ knownIssues <- list(
     "UKI"
   ),
   chemicals = c(
+    # value added triples from 2005 to 2010 (0.11 to 0.34 $tn) while FE grows by 37 %, so 2005
+    # value added is low
+    "CHA",
     # value added doubles from 2005 to 2020 at constant FE, so 2005 value added is low
     "ECE",
     # value added nearly doubles from 2005 to 2020 while FE falls by a quarter
@@ -53,6 +56,9 @@ knownIssues <- list(
     "REF"
   ),
   otherInd = c(
+    # value added nearly triples from 2005 to 2010 (0.66 to 1.87 $tn) while FE grows by 44 %, so
+    # 2005 value added is low
+    "CHA",
     # value added grows sixfold from 2005 to 2020, FE only 2.3-fold, so 2005 value added is low
     "IND",
     # FE is three to four times the world average per value added until 2030, probably because of
@@ -66,20 +72,26 @@ knownIssues <- list(
 )
 
 
-test_that("the specific energy of all subsectors is below a subsector-specific limit", {
-  # needs the madrat source data, including the remind-mfa export of MFA_version.txt
+# scenarios of mrremind's fullREMIND
+feDemScen <- c("SSPs", "SSP2IndiaDEAs", "SSP2_lowEn", "SSP2_highDemDEU", "SSP2_NAV_all")
+
+useSourceData <- function(env = parent.frame()) {
   mfa <- madrat::getConfig("redirections", verbose = FALSE)[["MFA"]]
   if (is.null(mfa)) mfa <- file.path(madrat::getConfig("sourcefolder", verbose = FALSE), "MFA")
-  skip_if_not(dir.exists(file.path(mfa, version)), "remind-mfa export not found in the source data")
-  skip_if_not(dir.exists(file.path(madrat::getConfig("sourcefolder", verbose = FALSE), "IEA")),
-              "IEA source data not found")
+  testthat::skip_if_not(dir.exists(file.path(mfa, version)), "remind-mfa export not found in the source data")
+  testthat::skip_if_not(dir.exists(file.path(madrat::getConfig("sourcefolder", verbose = FALSE), "IEA")),
+                        "IEA source data not found")
+  madrat::setConfig(regionmapping = "regionmapping_21_EU11.csv", .verbose = FALSE, .local = env)
+}
 
-  # same call as in mrremind's fullREMIND, so that the cache is reused
-  madrat::localConfig(regionmapping = "regionmapping_21_EU11.csv", .verbose = FALSE)
-  feDemScen <- c("SSPs", "SSP2IndiaDEAs", "SSP2_lowEn", "SSP2_highDemDEU", "SSP2_NAV_all")
-  x <- suppressWarnings(madrat::calcOutput("FeDemandIndustry", scenarios = feDemScen, signif = 4))
-  # REMIND uses the data from 2005 on
-  x <- x[, magclass::getYears(x, as.integer = TRUE) >= 2005, ]
+feDemandIndustry <- function() {
+  x <- suppressWarnings(madrat::calcOutput("FeDemandIndustry", scenarios = feDemScen))
+  x[, magclass::getYears(x, as.integer = TRUE) >= 2005, ]
+}
+
+test_that("the specific energy of all subsectors is below a subsector-specific limit", {
+  useSourceData()
+  x <- feDemandIndustry()
 
   items <- magclass::getItems(x, dim = 3.2)
   fe <- function(pattern) magclass::dimSums(x[, , grep(pattern, items, value = TRUE)], dim = 3.2)
@@ -105,4 +117,32 @@ test_that("the specific energy of all subsectors is below a subsector-specific l
            paste0("specific energy of ", subsector, " no longer above the limit in ",
                   paste(fixed, collapse = ", "), "; remove them from knownIssues"))
   }
+})
+
+test_that("the historic steel production by route adds up to primary and secondary steel production", {
+  useSourceData()
+  ue <- feDemandIndustry()
+  routes <- suppressWarnings(madrat::calcOutput("MFA", subtype = "steel_production_by_route",
+                                                scenarios = feDemScen))
+
+  years <- intersect(magclass::getYears(routes), magclass::getYears(ue))
+  years <- years[as.integer(sub("y", "", years)) <= 2020]
+  expect_setequal(years, paste0("y", seq(2005, 2020, 5)))
+  scenarios <- magclass::getItems(ue, dim = 3.1)
+  expect_setequal(magclass::getItems(routes, dim = 3.1), scenarios)
+  fromRoutes <- magclass::mbind(
+    magclass::add_dimension(magclass::dimSums(routes[, years, c("bof", "eaf_dri")], dim = 3.2),
+                            dim = 3.2, add = "pf", nm = "ue_steel_primary"),
+    magclass::add_dimension(magclass::collapseDim(routes[, years, "eaf_scrap"], dim = 3.2),
+                            dim = 3.2, add = "pf", nm = "ue_steel_secondary")
+  )
+  ue <- ue[, years, magclass::getItems(fromRoutes, dim = 3)]
+  deviation <- magclass::as.data.frame(abs(fromRoutes[, , magclass::getItems(ue, dim = 3)] - ue))
+  tooLarge <- deviation[deviation$Value > 1e-9, ]
+  tooLarge <- tooLarge[order(-tooLarge$Value), ]
+  examples <- paste0(tooLarge$Region, " ", tooLarge$Year, " ", tooLarge$Data1, " ", tooLarge$Data2, ": ",
+                     signif(tooLarge$Value, 2), " Gt")
+  expect(nrow(tooLarge) == 0,
+         paste0("steel production by route deviates from ue_steel_* in ", nrow(tooLarge),
+                " cases, the largest: ", paste(utils::head(examples, 5), collapse = "; ")))
 })
